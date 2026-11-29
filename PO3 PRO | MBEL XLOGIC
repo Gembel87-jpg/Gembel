@@ -413,7 +413,7 @@ lq_pw_width = input.int(1, "Width", inline="lq_pwc", group=g_levels, minval=1, m
 lq_pw_eq_show  = input.bool(false, "PW EQ", inline="lq_pwe", group=g_levels, active=lq_show_pw)
 lq_pw_eq_color = input.color(#7b1fa2, "", inline="lq_pwe", group=g_levels, active=lq_show_pw and lq_pw_eq_show)
 lq_pw_eq_style = input.string("Dotted", "", inline="lq_pwe", group=g_levels, options=["Solid", "Dashed", "Dotted"], active=lq_show_pw and lq_pw_eq_show)
-lq_mark_swept_pd_pw = input.bool(true, "Mark Swept PDH/PDL/PWH/PWL", group=g_levels, tooltip="Change the PDH, PDL, PWH and PWL line after price sweeps the level.")
+lq_mark_swept_pd_pw = input.bool(true, "Mark Swept PDH/PDL/PWH/PWL", group=g_levels, tooltip="When price sweeps PDH, PDL, PWH or PWL, stop the line and label at the sweep candle and apply the swept style.")
 lq_swept_pd_pw_style = input.string("Dashed", "Swept PD/PW Style", options=["Solid", "Dashed", "Dotted"], group=g_levels)
 lq_swept_pd_pw_width = input.int(2, "Swept PD/PW Width", minval=1, maxval=5, group=g_levels)
 // BSL/SSL (HTF1) + FVG chart — versi ringan dari Fractal + POI
@@ -1154,7 +1154,7 @@ f_prev_hl(string _htf, bool _eq) =>
         _l0 := low
         _l0bar := time
     [_h1, _l1, _h1bar, _l1bar, _chg, _eq1bar]
-// Level stays after it is swept; redrawn only when a new period starts.
+// PDH/PDL/PWH/PWL stop at the sweep candle; redrawn only when a new period starts.
 // x2 is moved on the last bar only (time-based, so no bar_index limit).
 f_prev_level(float h1, float l1, int h1bar, int l1bar, bool per_change, bool isHigh, string lbltxt, color clr, string styleStr, int wid, bool enabled, bool markSwept, string sweptStyle, int sweptWidth) =>
     if enabled
@@ -1176,7 +1176,11 @@ f_prev_level(float h1, float l1, int h1bar, int l1bar, bool per_change, bool isH
                 swept := true
                 line.set_style(ln, lq_f_style(sweptStyle))
                 line.set_width(ln, sweptWidth)
-        if barstate.islast and not na(ln)
+                // PDH, PDL, PWH and PWL stop exactly on the candle that sweeps them.
+                line.set_x2(ln, time)
+                label.set_x(lb, time)
+        // Keep extending only while the level is still unswept.
+        if barstate.islast and not na(ln) and not swept
             line.set_x2(ln, time)
             label.set_x(lb, time)
         0  // keep the if-branches' return types out of the function result
@@ -2374,7 +2378,7 @@ PanelCLabelsAt(array<Candle> arr, int best, bool bull, bool dot) =>
             if idx >= 0 and idx < arr.size() and (j == 1 ? settings.show_c1_lbl : j == 0 ? settings.show_c2_lbl : j == -1 ? settings.show_c3_lbl : settings.show_c4_lbl)
                 string t = j == 1 ? 'C1' : j == 0 ? 'C2' + PspTag(arr, best) : 'C' + str.tostring(2 - j)
                 for k = 0 to (j == 0 and dot ? 1 : 0)
-                    PanelCLabel(arr.get(idx), k == 0 ? t : str.repeat(' ', str.length(t) + (pnl_dot_size == 'Large' ? 4 : 3)) + (pnl_dot_size == 'Small' ? '•' : pnl_dot_size == 'Large' ? '⬤' : '●'), bull, k == 0 ? settings.c2_color : pnl_dot_color)
+                    PanelCLabel(arr.get(idx), k == 0 ? t : str.repeat(' ', str.length(t) + (pnl_dot_size == 'Large' ? 4 : 3)) + (pnl_dot_size == 'Small' ? '•' : pnl_dot_size == 'Large' ? '⬤' : '●'), bull, k == 0 ? settings.c2_color : pnl_dot_color)
     0
 // C1–C4 labels on every HTF panel (model panel included): the latest C1 → C2 sweep that is still
 // standing, forming C2 included (live sweep) — same rule as the panel sweep lines. Uses the C2 / C3 / C4
