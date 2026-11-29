@@ -4415,8 +4415,9 @@ if z_inp_cisd_show and array.size(z_pending_cisd) > 0
             bool z_isprop = z_ispropulsionblock(z_p.stretch.bullish, z_p.stretch.run_ext_price, z_p.stretch.z_run_ext_bar, z_cisd_pending_timeout)
             z_cisdcolor = z_p.stretch.bullish ? z_cisd_color_bull : z_cisd_color_bear
             z_ln_c = line.new(z_x1_c, z_y_c, z_x2_c, z_y_c, color = z_cisdcolor, style = line.style_solid, width = z_isprop ? 1 : 2)
-            z_yloc_ = z_p.stretch.bullish ? yloc.belowbar : yloc.abovebar
-            z_shp = label.new(bar_index, close, style = label.style_circle, text = '', size = size.auto, color = z_transparent, textcolor = z_cisdcolor, yloc = z_yloc_)
+            // Place CISD text directly beside the right endpoint of its level line.
+            string z_cisd_text = z_p.stretch.bullish ? "CISD+" : "CISD-"
+            z_shp = label.new(z_x2_c, z_y_c, text = z_cisd_text, xloc = xloc.bar_index, yloc = yloc.price, style = label.style_label_left, size = size.tiny, color = z_cisdcolor, textcolor = color.white)
             float z_pivotpriceforcisd = z_p.stretch.bullish ? low[bar_index - z_p.z_pivot_bar] : high[bar_index - z_p.z_pivot_bar]
             z_ci = z_confirmedcisd.new(z_p.stretch, z_p.z_pivot_bar, z_pivotpriceforcisd, bar_index, z_ln_c, z_shp)
             array.push(z_confirmed_cisd, z_ci)
@@ -4441,5 +4442,5 @@ while array.size(z_purge_tracker) > 100
     array.shift(z_purge_tracker)
 // ══════════════════════════════════════════════════════════════
 
-alertcondition(z_last_cisd_event_bar == bar_index and z_last_cisd_event_bull, "PO3 ZAIIIN CISD Bullish", "PO3 ZAIIIN CISD bullish confirmation")
-alertcondition(z_last_cisd_event_bar == bar_index and not z_last_cisd_event_bull, "PO3 ZAIIIN CISD Bearish", "PO3 ZAIIIN CISD bearish confirmation")
+alertcondition(z_last_cisd_event_bar == bar_index and z_last_cisd_event_bull, "PO3 CISD+ Bullish", "PO3 CISD+ bullish confirmation")
+alertcondition(z_last_cisd_event_bar == bar_index and not z_last_cisd_event_bull, "PO3 CISD- Bearish", "PO3 CISD- bearish confirmation")
