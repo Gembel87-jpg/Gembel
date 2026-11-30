@@ -2,6 +2,10 @@
 // © athenav135
 //@version=6
 // ----------------------------------------------------------------------------
+// PO3 JAY FUSION — V20 QT AUTO MODEL TF FIX — NO JAY SMT
+// Milestone 1: PO3 PRO++ engine retained verbatim as the protected core.
+// V20: Fix QT resolver scope by reading timeframe.in_seconds() locally; PA panels stay M30/M90/H6.\n// V19: QT Jay PA panels stay M30/M90/H6; active model TF is M30 on M3/M5 and H6 on M15+ charts.\n// V18: QT Jay fixed PA ladder M30/M90/H6; 90m labels now display as 90m, not 1H.\n// V15: Removed duplicate Automatic option. PO3 Auto is the single automatic profile; all other profile choices remain. HTF1/2/3 compact panel layout retained.
+// Do not modify the PO3 Monitor/Update/CISD state machine when adding modules.
 indicator('PO3 PRO++ | MBEL XLOGIC', shorttitle = 'PO3 PRO++ | MBEL XLOGIC', overlay = true, max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 5000)
 // Types - Data Only (no drawing objects stored)
 type Candle
@@ -268,7 +272,7 @@ color color_transparent = #ffffff00
 // Settings menu: original sections retained; CISD Fibonacci added as section 11.
 string g_bias       = "2. ⚖️ BIAS  ━━━━━━━━━━━━━━━━━━━━━━━━"
 string g_profile    = "1. 👤 PROFIL  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-string g_htfpanel   = "3. 🎨 PANEL HTF  ━━━━━━━━━━━━━━━━━━━━━━"
+string g_htfpanel   = "3. 🎨 HTF PANEL & DISPLAY  ━━━━━━━━━━━━━━━━━"
 string g_levels     = "4. 〰️ GARIS LEVEL  ━━━━━━━━━━━━━━━━━━━"
 string g_timezone   = "5. 🌐 TIMEZONE & SESSION  ━━━━━━━━━━━━━━━━━━━━━━━━"
 string g_corr       = "6. 🔗 CORRELATION TICKERS  ━━━━━━━━━━━━━━━━━━━━"
@@ -282,9 +286,9 @@ string g_dashboard  = "13. 📊 DASHBOARD ━━━━━━━━━━━━�
 // General Settings
 seq_mode_input                  = input.string('Boom', 'Sequence', options=['Boom', 'Classic'], group=g_profile, tooltip='Boom: fixed model. 1m chart → 1H, other charts below 4H → 4H.\n• C2 valid = C2 + LTF CISD (1H → 5m, 4H → 15m)\n• C3 SETUP lanes: C1 sweep → entry CISD (1H: 15m → 3m / 1m, 4H: 1H → 5m, 30m → 3m)\n• POI: 15m/1H/4H/D\n• Alerts: C2 close + C3 sweep / entry\n\nClassic: model = Fractal pairing.\n• C2 valid = C2 + CISD on the Fractal LTF\n• No C3 SETUP lanes\n• POI by pairing (15m–1H model 15m/1H/4H, 4H 1H/4H/D, D/W/M own TF)\n• Alerts: C2 close only\n\nAbove a 1H chart: no C3 lanes; C2 QUALITY = CISD (+ SMT).')
 bool seq_classic                = seq_mode_input == 'Classic'
-fractal_mode_input              = input.string('Automatic','Fractal', options=['Automatic', 'Custom', '1m-15m', '3m-30m', '5m-1H', '15m-4H', '1H-1D', '4H-1W', '1D-1M'], group=g_profile, active=seq_classic, tooltip='Classic only. LTF-HTF pairing of the model.\nAutomatic: chart TF → next HTF.\nCustom: the two timeframes below.')
-custom_ltf_input                = input.timeframe('5', 'Custom Fractal  ', inline='custom_tf', group=g_profile, active=seq_classic and fractal_mode_input == 'Custom')
-custom_htf_input                = input.timeframe('60','-', inline='custom_tf', group=g_profile, active=seq_classic and fractal_mode_input == 'Custom')
+fractal_mode_input              = input.string('PO3 Auto','Fractal Profile', options=['PO3 Auto', 'Custom', '1m-15m', '3m-30m', '5m-1H', '15m-4H', '1H-1D', '4H-1W', '1D-1M', 'Universal Model', '7H Profiling', 'QT Jay (Quarterly)', 'Quarterly Profiling', 'CRT Model', 'Manual Sequence'], group=g_profile, tooltip='Fractal Profile mengatur pairing Fractal dan profil HTF. PO3 Auto adalah satu-satunya mode otomatis umum. Universal Model, Quarterly Profiling dan CRT Model memakai kontrol HTF Panel yang sama (Auto HTF atau HTF1/2/3 manual). Profil 7H memakai pemetaan sendiri; QT Jay memakai PA tetap M30/M90/H6. Manual Sequence memakai HTF1/2/3. Sequence Boom/Classic tetap terpisah.')
+custom_ltf_input                = input.timeframe('5', 'Custom LTF', inline='custom_tf', group=g_profile, active=fractal_mode_input == 'Custom')
+custom_htf_input                = input.timeframe('60', 'Custom HTF', inline='custom_tf', group=g_profile, active=fractal_mode_input == 'Custom')
 settings.bias                   := input.string('Neutral', 'Bias', options=['Neutral', 'Bullish', 'Bearish'], group=g_bias, tooltip='Filter setups by direction:\n\nNeutral: Show both bullish and bearish setups.\nBullish: Only show bullish setups (low sweeps).\nBearish: Only show bearish setups (high sweeps).')
 // Alerts (Sequence engine)
 
@@ -304,7 +308,6 @@ getHigherTF() =>
         => ""
 getFractalHTF() =>
     switch fractal_mode_input
-        "Automatic" => getHigherTF()
         "Custom" => custom_htf_input
         "1m-15m" => "15"
         "3m-30m" => "30"
@@ -314,7 +317,7 @@ getFractalHTF() =>
         "4H-1W" => "1W"
         "1D-1M" => "1M"
         => getHigherTF()
-// Fractal LTF (Classic: the C2 CISD timeframe). Automatic → the chart timeframe.
+// Fractal LTF (Classic: the C2 CISD timeframe). PO3 Auto/default → chart timeframe.
 getFractalLTF() =>
     switch fractal_mode_input
         "Custom" => timeframe.in_seconds(custom_ltf_input) < 60 ? "1" : custom_ltf_input
@@ -326,25 +329,62 @@ getFractalLTF() =>
         "4H-1W" => "240"
         "1D-1M" => "1D"
         => timeframe.period
-// HTF Candles settings — model: Classic = Fractal HTF, Boom = 1H on a 1m chart, else 4H
-string model_tf = seq_classic ? getFractalHTF() : timeframe.in_seconds() == 60 ? '60' : '240'
-htf.settings.htf := model_tf
+// HTF Candles settings — model timeframe is assigned after the Jay Profile resolver below.
 hide_candles_input             = input.bool(false, 'Hide Projection?', group = g_htfpanel, inline='offset', tooltip='Hides all three HTF panels.')
 settings.hide_candles          := hide_candles_input
 hide_setups_input              = input.bool(false, 'Hide Setups?', group = g_htfpanel, inline='offset', tooltip='Hide all setups (sweeps, CISD, projections, entry zones). Only show HTF candles, vertical lines, and H/L lines.')
 settings.hide_setups           := hide_setups_input
 candle_size_input              = input.string('Small', 'Size            ', options=['Small', 'Normal', 'Big'],group = g_htfpanel,inline='HTF Candles',active = not hide_candles_input)
 settings.width                 := candle_size_input == 'Small' ? 2 : candle_size_input == 'Normal' ? 4 : 6
-pnl_auto_input                 = input.bool(true, 'Auto HTF', inline = 'pnl_auto_htf', group = g_htfpanel, active = not hide_candles_input, tooltip = 'Auto HTF: panel timeframes follow the HTF Profiler Classic ladder:\n1m → 5m/15m/1H · 3m → 30m/1H/4H · 5m → 15m/1H/4H · 15m/30m → 1H/4H/D · 1H → 4H/D/W · 4H → D/W/M\nOff: use the timeframes typed on HTF1/HTF2/HTF3.')
-pnl1_show_input                = input.bool(true, 'HTF1', inline = 'pnl1', group = g_htfpanel, active = not hide_candles_input)
-pnl1_tf_input                  = input.timeframe('60', '', inline = 'pnl1', group = g_htfpanel, active = not pnl_auto_input and not hide_candles_input)
-pnl1_count_input               = input.int(6, '', minval = 1, maxval = 60, inline = 'pnl1', group = g_htfpanel, active = not hide_candles_input)
-pnl2_show_input                = input.bool(true, 'HTF2', inline = 'pnl2', group = g_htfpanel, active = not hide_candles_input)
-pnl2_tf_input                  = input.timeframe('240', '', inline = 'pnl2', group = g_htfpanel, active = not pnl_auto_input and not hide_candles_input)
-pnl2_count_input               = input.int(6, '', minval = 1, maxval = 60, inline = 'pnl2', group = g_htfpanel, active = not hide_candles_input)
-pnl3_show_input                = input.bool(true, 'HTF3', inline = 'pnl3', group = g_htfpanel, active = not hide_candles_input)
-pnl3_tf_input                  = input.timeframe('1D', '', inline = 'pnl3', group = g_htfpanel, active = not pnl_auto_input and not hide_candles_input)
-pnl3_count_input               = input.int(6, '', minval = 1, maxval = 60, inline = 'pnl3', group = g_htfpanel, active = not hide_candles_input, tooltip = 'The candle count of each panel applies whether Auto HTF is on or off. A panel shows only when its timeframe is higher than the chart. Candle times, HTF label and remaining time follow the Label Settings.\nThe panel whose timeframe equals the Fractal HTF hosts the model (sweep lines, HTF EQ, panel C-labels) and shows at least 4 candles.')
+pnl_auto_input                 = input.bool(true, 'Auto HTF', inline = 'pnl_auto_htf', group = g_htfpanel, active = not hide_candles_input, tooltip = 'ON: timeframe ladder is selected automatically from the chart timeframe.\nOFF: use the HTF1 TF, HTF2 TF and HTF3 TF selectors below. Candle count is configured separately for each visible panel.')
+pnl_tf_manual_active = not hide_candles_input and not pnl_auto_input and (fractal_mode_input == 'PO3 Auto' or fractal_mode_input == 'Manual Sequence' or fractal_mode_input == 'Universal Model' or fractal_mode_input == 'Quarterly Profiling' or fractal_mode_input == 'CRT Model')
+pnl1_show_input                = input.bool(true, 'HTF1', inline = 'pnl1row', group = g_htfpanel, active = not hide_candles_input)
+pnl1_tf_input                  = input.timeframe('60', '', inline = 'pnl1row', group = g_htfpanel, active = pnl_tf_manual_active)
+pnl1_count_input               = input.int(4, '', minval = 1, maxval = 60, inline = 'pnl1row', group = g_htfpanel, active = not hide_candles_input)
+pnl2_show_input                = input.bool(true, 'HTF2', inline = 'pnl2row', group = g_htfpanel, active = not hide_candles_input)
+pnl2_tf_input                  = input.timeframe('240', '', inline = 'pnl2row', group = g_htfpanel, active = pnl_tf_manual_active)
+pnl2_count_input               = input.int(4, '', minval = 1, maxval = 60, inline = 'pnl2row', group = g_htfpanel, active = not hide_candles_input)
+pnl3_show_input                = input.bool(true, 'HTF3', inline = 'pnl3row', group = g_htfpanel, active = not hide_candles_input)
+pnl3_tf_input                  = input.timeframe('1D', '', inline = 'pnl3row', group = g_htfpanel, active = pnl_tf_manual_active, tooltip = 'Auto HTF ON: timeframe selectors are locked and follow the automatic ladder. Auto HTF OFF: choose HTF1, HTF2 and HTF3 manually. The number field controls candles shown in each panel. The panel matching the Fractal HTF hosts the PO3 model and shows at least 4 candles.')
+pnl3_count_input               = input.int(4, '', minval = 1, maxval = 60, inline = 'pnl3row', group = g_htfpanel, active = not hide_candles_input)
+// Fractal Profile resolver — one selector controls Fractal pairing and HTF profile.
+// Manual Sequence reuses the HTF1/HTF2/HTF3 selectors below (single TF source).
+// HTF timeframe selectors are placed inline with each panel toggle and candle count,
+// matching the compact PO3 PRO++ settings layout.
+
+z_jay_profile_tf(int pane) =>
+    string result = pane == 1 ? "30" : pane == 2 ? "90" : "360"
+    int cs = timeframe.in_seconds()
+    if fractal_mode_input == "Manual Sequence"
+        result := pane == 1 ? pnl1_tf_input : pane == 2 ? pnl2_tf_input : pnl3_tf_input
+    else if fractal_mode_input == "QT Jay (Quarterly)"
+        // QT Jay uses its own fixed PA ladder, independent of chart TF and HTF Panel.
+        result := pane == 1 ? "30" : pane == 2 ? "90" : pane == 3 ? "360" : ""
+    else if fractal_mode_input == "7H Profiling"
+        result := cs == 60 ? (pane == 1 ? "15" : pane == 2 ? "60" : "420") : cs == 180 ? (pane == 1 ? "30" : pane == 2 ? "240" : "420") : cs == 300 ? (pane == 1 ? "60" : pane == 2 ? "240" : "420") : cs == 900 or cs == 1800 ? (pane == 1 ? "240" : pane == 2 ? "420" : "1D") : cs == 3600 ? (pane == 1 ? "420" : pane == 2 ? "1D" : "1W") : (pane == 1 ? "60" : pane == 2 ? "420" : "1D")
+    else if fractal_mode_input == "Universal Model" or fractal_mode_input == "Quarterly Profiling" or fractal_mode_input == "CRT Model"
+        // Universal, Quarterly Profiling and CRT all use ONLY the common HTF Panel controls.
+        // Auto HTF uses the shared panel ladder; Auto HTF off uses HTF1/HTF2/HTF3 inputs.
+        result := pnl_auto_input ? (cs < 60 ? (pane == 1 ? "5" : pane == 2 ? "15" : "60") : cs < 180 ? (pane == 1 ? "15" : pane == 2 ? "30" : "60") : cs == 180 ? (pane == 1 ? "30" : pane == 2 ? "60" : "240") : cs <= 300 ? (pane == 1 ? "30" : pane == 2 ? "60" : "240") : cs <= 1800 ? (pane == 1 ? "60" : pane == 2 ? "240" : "1D") : cs <= 3600 ? (pane == 1 ? "240" : pane == 2 ? "1D" : "1W") : cs <= 14400 ? (pane == 1 ? "1D" : pane == 2 ? "1W" : "1M") : cs < 86400 ? (pane == 1 ? "1W" : pane == 2 ? "1M" : "12M") : (pane == 1 ? "1W" : pane == 2 ? "1M" : "12M")) : (pane == 1 ? pnl1_tf_input : pane == 2 ? pnl2_tf_input : pnl3_tf_input)
+    result
+
+// One Fractal/Profile resolver; Sequence (Boom/Classic) remains independent.
+bool fractal_uses_jay_profile = fractal_mode_input == "Universal Model" or fractal_mode_input == "7H Profiling" or fractal_mode_input == "QT Jay (Quarterly)" or fractal_mode_input == "Quarterly Profiling" or fractal_mode_input == "CRT Model" or fractal_mode_input == "Manual Sequence"
+
+getActiveFractalHTF() =>
+    string _profile_htf = fractal_uses_jay_profile ? z_jay_profile_tf(1) : getFractalHTF()
+    // QT Jay keeps its three PA panels fixed at M30 / M90 / H6.
+    // The active PO3 model aligns to M30 on M3/M5 charts and H6 on M15 charts.
+    if fractal_mode_input == "QT Jay (Quarterly)"
+        int _chart_sec = timeframe.in_seconds()
+        _profile_htf := _chart_sec <= 300 ? "30" : _chart_sec <= 900 ? "360" : "360"
+    _profile_htf == "" ? getFractalHTF() : _profile_htf
+
+getActiveFractalLTF() =>
+    fractal_uses_jay_profile ? timeframe.period : getFractalLTF()
+
+string model_tf = fractal_mode_input == "PO3 Auto" ? (seq_classic ? getFractalHTF() : timeframe.in_seconds() == 60 ? '60' : '240') : getActiveFractalHTF()
+htf.settings.htf := model_tf
 settings.offset                := input.int(10, 'Offset           ', minval = 1, group = g_htfpanel,inline='Offset',active = not hide_candles_input)
 pnl_gap_input                  = input.int(6, 'Gap', minval = 1, maxval = 50, group = g_htfpanel, inline='Offset', active = not hide_candles_input, tooltip = 'Bars between the HTF panels.')
 settings.bull_body             := input.color(#b2bfbe, 'Body            ', inline = 'body', group = g_htfpanel,active = not hide_candles_input)
@@ -704,7 +744,7 @@ pnlAutoTf(int pane) =>
     else if chart_sec == 180
         result := pane == 1 ? '30' : pane == 2 ? '60' : '240'
     else if chart_sec <= 300
-        result := pane == 1 ? '15' : pane == 2 ? '60' : '240'
+        result := pane == 1 ? '30' : pane == 2 ? '60' : '240'
     else if chart_sec <= 1800
         result := pane == 1 ? '60' : pane == 2 ? '240' : '1D'
     else if chart_sec <= 3600
@@ -720,9 +760,9 @@ pnlValid(string tf, bool show, int count) =>
     int sec = tfSec(tf)
     show and count > 0 and not na(sec) and chart_sec < sec
 // ── Panel configuration ──
-string pnl_a1_tf    = pnl_auto_input ? pnlAutoTf(1) : pnl1_tf_input
-string pnl_a2_tf    = pnl_auto_input ? pnlAutoTf(2) : pnl2_tf_input
-string pnl_a3_tf    = pnl_auto_input ? pnlAutoTf(3) : pnl3_tf_input
+string pnl_a1_tf    = fractal_uses_jay_profile ? z_jay_profile_tf(1) : (pnl_auto_input ? pnlAutoTf(1) : pnl1_tf_input)
+string pnl_a2_tf    = fractal_uses_jay_profile ? z_jay_profile_tf(2) : (pnl_auto_input ? pnlAutoTf(2) : pnl2_tf_input)
+string pnl_a3_tf    = fractal_uses_jay_profile ? z_jay_profile_tf(3) : (pnl_auto_input ? pnlAutoTf(3) : pnl3_tf_input)
 int    pnl1_count   = pnl1_count_input   // candle count applies to Auto and manual HTF
 int    pnl2_count   = pnl2_count_input   // candle count applies to Auto and manual HTF
 int    pnl3_count   = pnl3_count_input   // candle count applies to Auto and manual HTF
@@ -856,17 +896,17 @@ HTFName(string HTF) =>
     seconds = timeframe.in_seconds(HTF)
     if seconds < 60
         formatted := str.tostring(seconds) + 's'
-    else if seconds / 60 < 60
-        formatted := str.tostring(seconds / 60) + 'm'
-    else if seconds / 60 / 60 < 24
-        formatted := str.tostring(seconds / 60 / 60) + 'H'
+    else if seconds < 86400 and seconds % 3600 != 0
+        formatted := str.tostring(int(seconds / 60)) + 'm'
+    else if seconds < 86400
+        formatted := str.tostring(int(seconds / 3600)) + 'H'
     formatted
 // Panel label (native Pine helpers htfLabel): 15 → 15m, 60 → 1H, D → 1D, W → 1W, M → 1M, 12M → 1Y
 PanelLabel(string tf) =>
     string label = tf
     int seconds = timeframe.in_seconds(normTf(tf))
     if not na(seconds)
-        label := seconds < 60 ? str.tostring(seconds) + 's' : seconds < 3600 ? str.tostring(int(seconds / 60)) + 'm' : seconds < 86400 ? str.tostring(int(seconds / 3600)) + 'H' : seconds < 604800 ? str.tostring(int(seconds / 86400)) + 'D' : tf == '12M' ? '1Y' : tf
+        label := seconds < 60 ? str.tostring(seconds) + 's' : seconds < 86400 and seconds % 3600 != 0 ? str.tostring(int(seconds / 60)) + 'm' : seconds < 86400 ? str.tostring(int(seconds / 3600)) + 'H' : seconds < 604800 ? str.tostring(int(seconds / 86400)) + 'D' : tf == '12M' ? '1Y' : tf
     label
 LTFName() =>
     seconds = timeframe.in_seconds()
@@ -3690,7 +3730,7 @@ SeqLaneFeed(SeqLaneSt ln, int dT, string etf, int ewT, int ewC) =>
 // Score weights / labels / grades (SMT): CISD 75 · 75% rule 5 · POI 10 · SMT 5 · POI+SMT 5
 // → LOW 75–80, HIGH 85–90, BOOM 95–100
 // ── Lanes + C2 tracker + POI zones, fed every chart bar ──
-string seq_c2_exec_tf = seq_classic ? getFractalLTF() : seq_is_1h ? '5' : '15'     // C2's paired LTF CISD (Boom: 1H → 5m, 4H → 15m; Classic: Fractal LTF)
+string seq_c2_exec_tf = fractal_mode_input != "PO3 Auto" ? getActiveFractalLTF() : seq_classic ? getFractalLTF() : seq_is_1h ? '5' : '15'     // C2's paired LTF CISD (Boom: 1H → 5m, 4H → 15m; Classic: Fractal LTF)
 // POI timeframes, the model's own first (it wins a tie). Boom: 1H sequence 1H / 15m / 4H / D,
 // 4H sequence 4H / 1H / 15m / D. Classic: 15m / 30m / 1H model 15m / 1H / 4H, 4H model 1H / 4H / D,
 // D / W / M model its own timeframe.
@@ -4474,3 +4514,7 @@ while array.size(z_purge_tracker) > 100
 
 alertcondition(z_last_cisd_event_bar == bar_index and z_last_cisd_event_bull, "PO3 ZAIIIN CISD Bullish", "PO3 ZAIIIN CISD bullish confirmation")
 alertcondition(z_last_cisd_event_bar == bar_index and not z_last_cisd_event_bull, "PO3 ZAIIIN CISD Bearish", "PO3 ZAIIIN CISD bearish confirmation")
+
+
+// V8: Jay-specific Swing SMT, PSP/PC, related inputs, plots, alerts and status panel removed.
+// The original PO3 native SMT module remains untouched above.
