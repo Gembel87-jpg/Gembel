@@ -21,27 +21,6 @@ type HtfFVG
     bool  is_bullish
     int   start_time
 
-// One liquidity session (Asia/London/NY): boxes + hi/lo lines (ported from Fractal + POI)
-type kz
-    string _title
-    array<box> _box
-    array<line> _hi_line
-    array<line> _lo_line
-    array<label> _hi_label
-    array<label> _lo_label
-    array<bool> _hi_valid
-    array<bool> _lo_valid
-    bool _created = false
-    int _created_day = na
-
-type kz_helper
-    kz _kz
-    string session
-    string tz
-    color c
-    string hi_txt
-    string lo_txt
-
 // ══════════════════════════════════════════════════════════════
 // ⚙️ UI SETTINGS & INPUT GROUPS (ORDERED SEQUENCE)
 // ══════════════════════════════════════════════════════════════
@@ -166,8 +145,8 @@ lq_max_bsl_lines = input.int(5, "Max Lines Per Level", group=g_levels, minval=1,
 lq_del_purged = input.bool(false, "Delete Purged Levels", inline="lq_prg", group=g_levels)
 lq_purged_color = input.color(color.gray, "Purged Color", inline="lq_prg", group=g_levels)
 
-// --- 5. TIMEZONE & SESSION ---
-string g_tz = "🌐 Timezone & Session  ━━━━━━━━━━━━━━━━━━━━━━━━"
+// --- 5. TIMEZONE ---
+string g_tz = "🌐 5. TIMEZONE  ━━━━━━━━━━━━━━━━━━━━━━━━"
 i_timezone = input.string("UTC-4", "Timezone", options=["UTC-12", "UTC-11", "UTC-10", "UTC-9", "UTC-8", "UTC-7", "UTC-6", "UTC-5", "UTC-4", "UTC-3", "UTC-2", "UTC-1", "UTC+0", "UTC+1", "UTC+2", "UTC+3", "UTC+4", "UTC+5", "UTC+6", "UTC+7", "UTC+8", "UTC+9", "UTC+10", "UTC+11", "UTC+12", "UTC+13", "UTC+14"], group=g_tz)
 
 string g_sess = g_tz
@@ -254,43 +233,6 @@ i_hfvg_lbl_on    = input.bool(true, 'Show Labels', group=g_hfvg, inline='hfvg5',
 i_hfvg_lbl_size  = input.string(size.small, 'Size', options=[size.tiny, size.small, size.normal, size.large, size.huge], group=g_hfvg, inline='hfvg5', active=i_hfvg_show and i_hfvg_lbl_on)
 i_hfvg_lbl_col   = input.color(color.gray, 'Color', group=g_hfvg, inline='hfvg5', active=i_hfvg_show and i_hfvg_lbl_on)
 
-string g_lqs = "💧 Liquidity Sessions  ━━━━━━━━━━━━━━━━━━━━━"
-lqs_show      = input.bool(true, "✅ Show Liquidity Sessions", group=g_lqs, tooltip="Asia / London / New York session box + high/low liquidity lines (moved from Fractal + POI). Lines extend until swept.")
-lqs_tz        = input.string("America/New_York", "Session Timezone", group=g_lqs)
-lqs_hide_tf   = input.timeframe("30", "Hide Sessions Above TF", group=g_lqs)
-lqs_alert     = input.bool(true, "Alert on Session High/Low Touch", group=g_lqs)
-lqs_style     = input.string("Both", "Style", options=["Box", "Lines", "Both"], group=g_lqs, inline="lqs_st")
-lqs_box_tr    = input.int(92, "Box Transp.", minval=0, maxval=100, group=g_lqs, inline="lqs_st")
-lqs_lbl_size  = input.string("Small", "Label Size", options=["Hide", "Tiny", "Small", "Normal", "Large", "Huge", "Auto"], group=g_lqs, inline="lqs_lb")
-lqs_max       = input.int(3, "Max Past Sessions", minval=1, maxval=20, group=g_lqs, inline="lqs_lb")
-lqs_line_sty  = input.string("⎯⎯⎯", "Line Style", options=["⎯⎯⎯", "----", "····"], group=g_lqs, inline="lqs_ln")
-lqs_line_wid  = input.int(1, "Width", minval=1, maxval=5, group=g_lqs, inline="lqs_ln")
-lqs_cross     = input.bool(true, "Show ✕ when swept", group=g_lqs, inline="lqs_ln")
-lqs_cross_col = input.color(color.new(color.gray, 0), "", group=g_lqs, inline="lqs_ln")
-
-lqs_use_asia     = input.bool(true, "Asia", inline="lqs_as", group=g_lqs)
-lqs_asia_sess    = input.session("2000-0000", "", inline="lqs_as", group=g_lqs)
-lqs_asia_col     = input.color(color.rgb(238, 181, 107), "", inline="lqs_as", group=g_lqs)
-lqs_asia_hi_txt  = input.string("A.H", "Hi/Lo Label", inline="lqs_as_t", group=g_lqs)
-lqs_asia_lo_txt  = input.string("A.L", "", inline="lqs_as_t", group=g_lqs)
-
-lqs_use_london   = input.bool(true, "London", inline="lqs_lo", group=g_lqs)
-lqs_london_sess  = input.session("0200-0500", "", inline="lqs_lo", group=g_lqs)
-lqs_london_col   = input.color(color.rgb(82, 64, 120), "", inline="lqs_lo", group=g_lqs)
-lqs_london_hi_txt = input.string("L.H", "Hi/Lo Label", inline="lqs_lo_t", group=g_lqs)
-lqs_london_lo_txt = input.string("L.L", "", inline="lqs_lo_t", group=g_lqs)
-
-lqs_use_ny       = input.bool(true, "New York", inline="lqs_ny", group=g_lqs)
-lqs_ny_sess      = input.session("0930-1100", "", inline="lqs_ny", group=g_lqs)
-lqs_ny_col       = input.color(color.new(#0b7866, 0), "", inline="lqs_ny", group=g_lqs)
-lqs_ny_hi_txt    = input.string("NY.H", "Hi/Lo Label", inline="lqs_ny_t", group=g_lqs)
-lqs_ny_lo_txt    = input.string("NY.L", "", inline="lqs_ny_t", group=g_lqs)
-
-lqs_use_ny_pm    = input.bool(true, "New York PM", inline="lqs_nypm", group=g_lqs)
-lqs_ny_pm_sess   = input.session("1300-1600", "", inline="lqs_nypm", group=g_lqs)
-lqs_ny_pm_col    = input.color(color.new(#8e44ad, 0), "", inline="lqs_nypm", group=g_lqs)
-lqs_ny_pm_hi_txt = input.string("NY PM.H", "Hi/Lo Label", inline="lqs_nypm_t", group=g_lqs)
-lqs_ny_pm_lo_txt = input.string("NY PM.L", "", inline="lqs_nypm_t", group=g_lqs)
 
 // --- 10. CISD (cephxs engine) ---
 string g_cisd_bias = g_bias
@@ -2460,160 +2402,6 @@ if hfvg_total > i_hfvg_max
             label.delete(hfvg_old.fvg_label)
 // ══════════════════════════════════════════════════════════════
 //  🧲 HTF FVG ENGINE — END
-// ══════════════════════════════════════════════════════════════
-
-// ══════════════════════════════════════════════════════════════
-//  💧 LIQUIDITY SESSIONS ENGINE (moved from Fractal + POI)
-// ══════════════════════════════════════════════════════════════
-lqs_f_text_size(string sz) =>
-    switch sz
-        "Tiny"   => size.tiny
-        "Small"  => size.small
-        "Normal" => size.normal
-        "Large"  => size.large
-        "Huge"   => size.huge
-        "Auto"   => size.auto
-        => size.small
-
-lqs_f_line_style(string s) =>
-    switch s
-        "----" => line.style_dashed
-        "····" => line.style_dotted
-        => line.style_solid
-
-var color lqs_transp = color.new(color.white, 100)
-bool lqs_box_vis  = lqs_style == "Box"   or lqs_style == "Both"
-bool lqs_line_vis = lqs_style == "Lines" or lqs_style == "Both"
-
-lqs_new_kz(string title) =>
-    kz.new(_title=title, _box=array.new_box(), _hi_line=array.new_line(), _lo_line=array.new_line(),
-         _hi_label=array.new_label(), _lo_label=array.new_label(), _hi_valid=array.new_bool(), _lo_valid=array.new_bool())
-
-lqs_init_kz() =>
-    res = array.new<kz_helper>()
-    if lqs_use_asia
-        res.push(kz_helper.new(_kz=lqs_new_kz("Asia"), session=lqs_asia_sess, tz=lqs_tz, c=lqs_asia_col, hi_txt=lqs_asia_hi_txt, lo_txt=lqs_asia_lo_txt))
-    if lqs_use_london
-        res.push(kz_helper.new(_kz=lqs_new_kz("London"), session=lqs_london_sess, tz=lqs_tz, c=lqs_london_col, hi_txt=lqs_london_hi_txt, lo_txt=lqs_london_lo_txt))
-    if lqs_use_ny
-        res.push(kz_helper.new(_kz=lqs_new_kz("New York AM"), session=lqs_ny_sess, tz=lqs_tz, c=lqs_ny_col, hi_txt=lqs_ny_hi_txt, lo_txt=lqs_ny_lo_txt))
-    if lqs_use_ny_pm
-        res.push(kz_helper.new(_kz=lqs_new_kz("New York PM"), session=lqs_ny_pm_sess, tz=lqs_tz, c=lqs_ny_pm_col, hi_txt=lqs_ny_pm_hi_txt, lo_txt=lqs_ny_pm_lo_txt))
-    res
-
-var array<kz_helper> lqs_key_zones = lqs_init_kz()
-
-lqs_del_kz(kz k) =>
-    while k._box.size() > lqs_max or k._hi_line.size() > lqs_max or k._hi_label.size() > lqs_max
-        if k._box.size() > 0
-            box del_b = k._box.pop()
-            if not na(del_b)
-                box.delete(del_b)
-        if k._hi_line.size() > 0
-            line del_h = k._hi_line.pop()
-            line del_l = k._lo_line.pop()
-            array.pop(k._hi_valid)
-            array.pop(k._lo_valid)
-            if not na(del_h)
-                line.delete(del_h)
-            if not na(del_l)
-                line.delete(del_l)
-        if k._hi_label.size() > 0
-            label del_hl = k._hi_label.pop()
-            label del_ll = k._lo_label.pop()
-            if not na(del_hl)
-                label.delete(del_hl)
-            if not na(del_ll)
-                label.delete(del_ll)
-
-method lqs_adjust_in(kz kz_obj, color c, bool t) =>
-    if t and kz_obj._box.size() > 0
-        b0 = kz_obj._box.get(0)
-        b0.set_right(time)
-        b0.set_top(math.max(b0.get_top(), high))
-        b0.set_bottom(math.min(b0.get_bottom(), low))
-        color box_fill = lqs_box_vis ? color.new(c, lqs_box_tr) : color.new(c, 100)
-        b0.set_bgcolor(box_fill)
-        b0.set_border_color(box_fill)
-        if kz_obj._hi_line.size() > 0
-            color ln_color = lqs_line_vis ? c : color.new(c, 100)
-            hl0 = kz_obj._hi_line.get(0)
-            hl0.set_color(ln_color)
-            hl0.set_x2(bar_index)
-            if high > hl0.get_y1()
-                hl0.set_xy1(bar_index, high)
-                hl0.set_xy2(bar_index, high)
-            ll0 = kz_obj._lo_line.get(0)
-            ll0.set_color(ln_color)
-            ll0.set_x2(bar_index)
-            if low < ll0.get_y1()
-                ll0.set_xy1(bar_index, low)
-                ll0.set_xy2(bar_index, low)
-        if kz_obj._hi_label.size() > 0
-            color lbl_color = lqs_lbl_size != "Hide" ? c : lqs_transp
-            kz_obj._hi_label.get(0).set_textcolor(lbl_color)
-            kz_obj._lo_label.get(0).set_textcolor(lbl_color)
-            if high > kz_obj._hi_label.get(0).get_y()
-                kz_obj._hi_label.get(0).set_xy(time, high)
-            if low < kz_obj._lo_label.get(0).get_y()
-                kz_obj._lo_label.get(0).set_xy(time, low)
-
-method lqs_adjust_out(kz kz_obj, bool t) =>
-    boxCount = kz_obj._box.size()
-    if not t and boxCount > 0
-        if kz_obj._hi_valid.get(0)
-            kz_obj._hi_line.get(0).set_x2(bar_index)
-            kz_obj._hi_label.get(0).set_x(time)
-            if high >= kz_obj._hi_line.get(0).get_y1()
-                kz_obj._hi_valid.set(0, false)
-                if lqs_cross
-                    label.new(time, kz_obj._hi_line.get(0).get_y1(), "✕", xloc=xloc.bar_time, color=lqs_transp, textcolor=lqs_cross_col, style=label.style_label_left, size=size.tiny)
-                kz_obj._hi_label.get(0).set_x(time[3])
-                if lqs_alert
-                    alert(kz_obj._title + " High Touched", alert.freq_once_per_bar)
-        if kz_obj._lo_valid.get(0)
-            kz_obj._lo_line.get(0).set_x2(bar_index)
-            kz_obj._lo_label.get(0).set_x(time)
-            if low <= kz_obj._lo_line.get(0).get_y1()
-                kz_obj._lo_valid.set(0, false)
-                if lqs_cross
-                    label.new(time, kz_obj._lo_line.get(0).get_y1(), "✕", xloc=xloc.bar_time, color=lqs_transp, textcolor=lqs_cross_col, style=label.style_label_left, size=size.tiny)
-                kz_obj._lo_label.get(0).set_x(time[3])
-                if lqs_alert
-                    alert(kz_obj._title + " Low Touched", alert.freq_once_per_bar)
-
-method lqs_manage(kz_helper this) =>
-    kz k = this._kz
-    color c = this.c
-    string hi_t = this.hi_txt
-    string lo_t = this.lo_txt
-    if timeframe.in_seconds() < timeframe.in_seconds(lqs_hide_tf)
-        bool t = not na(time("", this.session, this.tz))
-        int sess_day = dayofmonth(time, this.tz)
-        if k._created and sess_day != k._created_day
-            k._created := false
-        if t and (not k._created or k._box.size() == 0)
-            color box_fill = lqs_box_vis ? color.new(c, lqs_box_tr) : color.new(c, 100)
-            k._box.unshift(box.new(time, high, time, low, xloc=xloc.bar_time, border_color=box_fill, bgcolor=box_fill, text_color=na))
-            color ln_color = lqs_line_vis ? c : color.new(c, 100)
-            k._hi_line.unshift(line.new(bar_index, high, bar_index, high, xloc=xloc.bar_index, style=lqs_f_line_style(lqs_line_sty), color=ln_color, width=lqs_line_wid))
-            k._lo_line.unshift(line.new(bar_index, low, bar_index, low, xloc=xloc.bar_index, style=lqs_f_line_style(lqs_line_sty), color=ln_color, width=lqs_line_wid))
-            array.unshift(k._hi_valid, true)
-            array.unshift(k._lo_valid, true)
-            color lbl_color = lqs_lbl_size != "Hide" ? c : lqs_transp
-            k._hi_label.unshift(label.new(time, high, hi_t, xloc=xloc.bar_time, color=lqs_transp, textcolor=lbl_color, style=label.style_label_down, size=lqs_f_text_size(lqs_lbl_size), text_font_family=font.family_monospace))
-            k._lo_label.unshift(label.new(time, low, lo_t, xloc=xloc.bar_time, color=lqs_transp, textcolor=lbl_color, style=label.style_label_up, size=lqs_f_text_size(lqs_lbl_size), text_font_family=font.family_monospace))
-            lqs_del_kz(k)
-            k._created := true
-            k._created_day := sess_day
-        k.lqs_adjust_in(c, t)
-        k.lqs_adjust_out(t)
-
-if lqs_show
-    for [_, lqs_zone] in lqs_key_zones
-        lqs_zone.lqs_manage()
-// ══════════════════════════════════════════════════════════════
-//  💧 LIQUIDITY SESSIONS ENGINE — END
 // ══════════════════════════════════════════════════════════════
 
 HTF_Colors col_univ = HTF_Colors.new(i_univ_bull_body,i_univ_bear_body,i_univ_bull_border,i_univ_bear_border,i_univ_bull_wick,i_univ_bear_wick)
